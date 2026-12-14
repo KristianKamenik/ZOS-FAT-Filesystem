@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <ranges>
 #include <string_view>
+#include <exception>
+#include <cstring>
 
 #define DISK_IS_FORMATED_CHECK() {                                      \
     if (m_diskIsNotFormated) {                                          \
@@ -98,7 +100,7 @@ void FilesystemFAT::SetFileDisk(std::string fileDisk)
 
     m_fileDisk = std::make_unique<std::fstream>(m_fileDiskPath, std::ios::in | std::ios::out | std::ios::binary);
     if (!*m_fileDisk) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 }
 
@@ -582,7 +584,7 @@ void FilesystemFAT::LoadFile(int argc, std::string* args)
     DISK_IS_FORMATED_CHECK();
 
     if (m_commandHandle == nullptr) {
-        throw std::exception("COMMAND HANDLE IS NULL!!!!!!!!!");
+        throw std::runtime_error("COMMAND HANDLE IS NULL!!!!!!!!!");
     }
 
     if (argc != 1) {
@@ -645,7 +647,7 @@ void FilesystemFAT::LoadFile(int argc, std::string* args)
 void FilesystemFAT::FormatFile(int argc, std::string* args)
 {
 	if (m_fileDiskPath.empty()) {
-		throw std::exception("Missing file disk");
+		throw std::runtime_error("Missing file disk");
 	}
 
     const unsigned long long fileSize = GetFileSizeInBytes(args[0]);
@@ -675,7 +677,7 @@ void FilesystemFAT::FormatFile(int argc, std::string* args)
     if (reopenDisk) {
         m_fileDisk = std::make_unique<std::fstream>(m_fileDiskPath, std::ios::in | std::ios::out | std::ios::binary);
         if (!*m_fileDisk) {
-            throw std::exception("UNKNOW ERROR :/");
+            throw std::runtime_error("UNKNOW ERROR :/");
         }
     }
 
@@ -775,7 +777,7 @@ bool FilesystemFAT::DestinationPathIsValid(const std::string path, std::string* 
 bool FilesystemFAT::CreateDirectoryEntry(std::string path, bool isFolder, size_t fileSize, bool writeBeginCluster, IndexFAT* outBeginCluster)
 {
     if (writeBeginCluster && outBeginCluster == nullptr) {
-        throw std::exception("In write mode you must provide BeginCluster index!!!");
+        throw std::runtime_error("In write mode you must provide BeginCluster index!!!");
     }
 
     if (strcmp(path.c_str(), FAT_DELIMETER_STR) == 0) {
@@ -1048,7 +1050,7 @@ IndexFAT FilesystemFAT::GetFreeIndexSlot() const
 void FilesystemFAT::WriteFAT(IndexFAT index, IndexFAT data)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     size_t size = sizeof(IndexFAT);
@@ -1059,14 +1061,14 @@ void FilesystemFAT::WriteFAT(IndexFAT index, IndexFAT data)
     m_fileDisk->write(reinterpret_cast<const char*>(&data), sizeof(data));
 
     if (!m_fileDisk->good()) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 }
 
 IndexFAT FilesystemFAT::ReadFAT(IndexFAT index) const
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     size_t size = sizeof(IndexFAT);
@@ -1075,7 +1077,7 @@ IndexFAT FilesystemFAT::ReadFAT(IndexFAT index) const
     m_fileDisk->seekg(position);
 
     if (!*m_fileDisk) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 
     IndexFAT data;
@@ -1087,7 +1089,7 @@ IndexFAT FilesystemFAT::ReadFAT(IndexFAT index) const
 void FilesystemFAT::WriteClusterEntryData(IndexFAT clusterIndex, size_t dataIndex, DirectoryEntry* entry)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster)) + dataIndex;
@@ -1096,25 +1098,25 @@ void FilesystemFAT::WriteClusterEntryData(IndexFAT clusterIndex, size_t dataInde
     m_fileDisk->write(reinterpret_cast<const char*>(entry), sizeof(DirectoryEntry));
 
     if (!m_fileDisk->good()) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 }
 
 void FilesystemFAT::ReadClusterEntryData(IndexFAT clusterIndex, size_t dataIndex, DirectoryEntry* entry) const
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     if (entry == nullptr) {
-        throw std::exception("EMPTY ENTRY!");
+        throw std::runtime_error("EMPTY ENTRY!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster)) + dataIndex;
     m_fileDisk->seekg(position);
 
     if (!*m_fileDisk) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 
     m_fileDisk->read(reinterpret_cast<char*>(entry), sizeof(DirectoryEntry));
@@ -1123,7 +1125,7 @@ void FilesystemFAT::ReadClusterEntryData(IndexFAT clusterIndex, size_t dataIndex
 void FilesystemFAT::WriteClusterByte(IndexFAT clusterIndex, size_t dataIndex, unsigned char byte)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster)) + dataIndex;
@@ -1133,21 +1135,21 @@ void FilesystemFAT::WriteClusterByte(IndexFAT clusterIndex, size_t dataIndex, un
     m_fileDisk->write(&byteToWrite, sizeof(byteToWrite));
 
     if (!m_fileDisk->good()) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 }
 
 unsigned char FilesystemFAT::ReadClusterByte(IndexFAT clusterIndex, size_t dataIndex)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster)) + dataIndex;
     m_fileDisk->seekg(position);
 
     if (!*m_fileDisk) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 
     char byte;
@@ -1159,14 +1161,14 @@ unsigned char FilesystemFAT::ReadClusterByte(IndexFAT clusterIndex, size_t dataI
 Cluster FilesystemFAT::ReadFullCluster(IndexFAT clusterIndex)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster));
     m_fileDisk->seekg(position);
 
     if (!*m_fileDisk) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 
     Cluster result{};
@@ -1178,7 +1180,7 @@ Cluster FilesystemFAT::ReadFullCluster(IndexFAT clusterIndex)
 void FilesystemFAT::ClearWholeCluster(IndexFAT clusterIndex)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster));
@@ -1188,14 +1190,14 @@ void FilesystemFAT::ClearWholeCluster(IndexFAT clusterIndex)
     m_fileDisk->write(zeros.data(), zeros.size());
 
     if (!m_fileDisk->good()) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 }
 
 void FilesystemFAT::ClearClusterEntry(IndexFAT clusterIndex, size_t dataIndex)
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster)) + dataIndex;
@@ -1205,14 +1207,14 @@ void FilesystemFAT::ClearClusterEntry(IndexFAT clusterIndex, size_t dataIndex)
     m_fileDisk->write(zeros.data(), zeros.size());
 
     if (!m_fileDisk->good()) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 }
 
 bool FilesystemFAT::IsClusterEntryEmpty(IndexFAT clusterIndex, size_t dataIndex) const
 {
     if (m_fileDiskPath.empty()) {
-        throw std::exception("NO FILE DISKKK!!!");
+        throw std::runtime_error("NO FILE DISKKK!!!");
     }
 
     std::streampos position = (m_numberOfClusters * sizeof(IndexFAT)) + (clusterIndex * sizeof(Cluster)) + dataIndex;
@@ -1222,7 +1224,7 @@ bool FilesystemFAT::IsClusterEntryEmpty(IndexFAT clusterIndex, size_t dataIndex)
     m_fileDisk->read(buffer.data(), sizeof(DirectoryEntry));
 
     if (!*m_fileDisk) {
-        throw std::exception("UNKNOW ERROR :/");
+        throw std::runtime_error("UNKNOW ERROR :/");
     }
 
     return std::all_of(buffer.begin(), buffer.end(), [](char byte) {
