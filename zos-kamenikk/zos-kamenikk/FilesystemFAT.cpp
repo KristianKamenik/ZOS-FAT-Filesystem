@@ -597,51 +597,72 @@ void FilesystemFAT::LoadFile(int argc, std::string* args)
         return;
     }
 
-    if (IsFolder(args[0])) {
+    /*if (IsFolder(args[0])) {
         std::cout << "IS NOT FILE!" << std::endl;
         return;
-    }
+    }*/
 
-    std::vector<std::string> folders = GetFoldersFromPath(args[0]);
-    IndexFAT index = FindFolderDestinationCluster(folders);
+    std::ifstream file(args[0]);
+    std::string line{};
 
-    std::string instruction{};
-
-    if (index != FAT_EOF && index != 0) {
-
-        do {
-            for (auto& item : ReadFullCluster(index)) {
-                if (item == '\n') {
-                    std::string command{};
-                    int numberOfArguments = 0;
-                    std::vector<std::string> parameters{};
-                    m_commandHandle->GetCommandString(instruction, command, numberOfArguments, parameters);
-                    m_commandHandle->Execute(command, numberOfArguments, parameters.data());
-                    instruction.clear();
-                    continue;
-                }
-
-                if (item == '\r' || item == '\0') {
-                    continue;
-                }
-                    
-                instruction += item;
-            }
-            index = ReadFAT(index);
-        } while (index != FAT_EOF);
-
-        if (!instruction.empty()) {
-            std::string command{};
-            int numberOfArguments = 0;
-            std::vector<std::string> parameters{};
-            m_commandHandle->GetCommandString(instruction, command, numberOfArguments, parameters);
-            m_commandHandle->Execute(command, numberOfArguments, parameters.data());
-        }
-
-        std::cout << "OK" << std::endl;
+    if (!file.is_open()) {
+        std::cout << "FILE CANNOT BE OPEN OF UNKNOW ERROR";
         return;
     }
-    std::cout << "FILE NOT FOUND" << std::endl;
+
+    while (std::getline(file, line)) {
+        std::string command{};
+        int numberOfArguments = 0;
+        std::vector<std::string> parameters{};
+        m_commandHandle->GetCommandString(line, command, numberOfArguments, parameters);
+        m_commandHandle->Execute(command, numberOfArguments, parameters.data());
+    }
+
+    file.close();
+
+    std::cout << "OK" << std::endl;
+    return;
+
+    //std::vector<std::string> folders = GetFoldersFromPath(args[0]);
+    //IndexFAT index = FindFolderDestinationCluster(folders);
+
+    //std::string instruction{};
+
+    //if (index != FAT_EOF && index != 0) {
+
+    //    do {
+    //        for (auto& item : ReadFullCluster(index)) {
+    //            if (item == '\n') {
+    //                std::string command{};
+    //                int numberOfArguments = 0;
+    //                std::vector<std::string> parameters{};
+    //                m_commandHandle->GetCommandString(instruction, command, numberOfArguments, parameters);
+    //                m_commandHandle->Execute(command, numberOfArguments, parameters.data());
+    //                instruction.clear();
+    //                continue;
+    //            }
+
+    //            if (item == '\r' || item == '\0') {
+    //                continue;
+    //            }
+    //                
+    //            instruction += item;
+    //        }
+    //        index = ReadFAT(index);
+    //    } while (index != FAT_EOF);
+
+    //    if (!instruction.empty()) {
+    //        std::string command{};
+    //        int numberOfArguments = 0;
+    //        std::vector<std::string> parameters{};
+    //        m_commandHandle->GetCommandString(instruction, command, numberOfArguments, parameters);
+    //        m_commandHandle->Execute(command, numberOfArguments, parameters.data());
+    //    }
+
+    //    std::cout << "OK" << std::endl;
+    //    return;
+    //}
+    //std::cout << "FILE NOT FOUND" << std::endl;
 }
 
 void FilesystemFAT::FormatFile(int argc, std::string* args)
@@ -764,6 +785,11 @@ bool FilesystemFAT::DestinationPathIsValid(const std::string path, std::string* 
         return false;
     }
 
+    if (name.length() > MAX_NAME_LENGHT - 1) {
+        std::cout << "ERROR: NAME CANNOT BE LARGER THAN SYSTEMS MAX. LENGHT (11) !" << std::endl;
+        return false;
+    }
+
     if (outIndex != nullptr) {
         *outIndex = index;
     }
@@ -833,6 +859,29 @@ bool FilesystemFAT::RemoveDirectoryEntryAndContents(std::string path, bool isFol
     }
 
     if (index != FAT_EOF && parentIndex != FAT_EOF) {
+
+        //Check if folder/file
+        for (int i = 0; i < static_cast<int>(c_maxDirectoryEntries); i++)
+        {
+            DirectoryEntry result{};
+            if (!GetDirectoryEntryFromCluster(parentIndex, i, result)) {
+                continue;
+            }
+
+            if (result.beginCluster != index) {
+                continue;
+            }
+
+            if (isFolder != result.isFolder) {
+                if (isFolder) {
+                    std::cout << "ERROR: RMDIR CANNOT REMOVE FILES, ONLY FOLDERS!!!!" << std::endl;
+                }
+                else {
+                    std::cout << "ERROR: RM CANNOT REMOVE FOLDERS, ONLY FILES!!!!" << std::endl;
+                }
+                return false;
+            }
+        }
         
         if (isFolder) {
             for (int i = 0; i < static_cast<int>(c_maxDirectoryEntries); i++)
@@ -857,7 +906,7 @@ bool FilesystemFAT::RemoveDirectoryEntryAndContents(std::string path, bool isFol
             if (result.beginCluster != index) {
                 continue;
             }
-            
+
             ClearClusterEntry(parentIndex, i * sizeof(DirectoryEntry));
 
             if (outEntry != nullptr) {

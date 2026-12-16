@@ -1,3 +1,5 @@
+cmake_minimum_required (VERSION 4.4)
+
 add_executable (zos-kamenikk
   CommandHandle.cpp
   Filesystem.cpp

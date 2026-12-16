@@ -2,6 +2,7 @@
 #include <string>
 #include <ranges>
 #include <string_view>
+#include <iostream>
 
 void CommandHandle::GetCommandString(std::string input, std::string& command, int& numberOfArg, std::vector<std::string>& args)
 {
@@ -39,5 +40,7 @@ void CommandHandle::Execute(std::string command, int numberOfArguments, std::str
 {
 	if (CheckCommand(command, numberOfArguments)) {
 		m_commands[command].action(numberOfArguments, arguments);
+	} else {
+		std::cout << "ERROR: Wrong number of arguments or wrong argumnets!!!!" << std::endl;
 	}
 }
