@@ -509,11 +509,19 @@ void FilesystemFAT::InputCopyFile(int argc, std::string* args)
     
     IndexFAT currentCluster = FAT_EOF;
 
-    if (!CreateDirectoryEntry(args[1], false, size, false, &currentCluster)) {
+    size_t numberOfClustersNeeded = 0;
+    if (!CreateDirectoryEntry(args[1], false, size, false, &currentCluster, &numberOfClustersNeeded)) {
         return;
     }
     if (currentCluster == FAT_EOF) {
         std::cout << "UNKNOW ERROR" << std::endl;
+    }
+
+    const int msDelay = 3; //bellow one cycle take +- 3ms
+    const int msThresholdLenght = 30000;
+    if (numberOfClustersNeeded * msDelay > msThresholdLenght) {
+        std::cout << "Estimate time to finish: " << ((numberOfClustersNeeded) / 1000.0f) / 60.0f << " minutes to up to ";
+        std::cout << ((numberOfClustersNeeded * msDelay) / 1000.0f) / 60.0f << " minutes..." << std::endl;
     }
 
     char ch{};
@@ -800,7 +808,7 @@ bool FilesystemFAT::DestinationPathIsValid(const std::string path, std::string* 
     return true;
 }
 
-bool FilesystemFAT::CreateDirectoryEntry(std::string path, bool isFolder, size_t fileSize, bool writeBeginCluster, IndexFAT* outBeginCluster)
+bool FilesystemFAT::CreateDirectoryEntry(std::string path, bool isFolder, size_t fileSize, bool writeBeginCluster, IndexFAT* outBeginCluster, size_t* outNumberOfClusters)
 {
     if (writeBeginCluster && outBeginCluster == nullptr) {
         throw std::runtime_error("In write mode you must provide BeginCluster index!!!");
@@ -836,6 +844,10 @@ bool FilesystemFAT::CreateDirectoryEntry(std::string path, bool isFolder, size_t
 
     if (!writeBeginCluster && outBeginCluster != nullptr) {
         *outBeginCluster = entry->beginCluster;
+    }
+
+    if (outNumberOfClusters != nullptr) {
+        *outNumberOfClusters = (entry->size + CLUSTER_SIZE - 1) / CLUSTER_SIZE;
     }
 
     delete entry;
@@ -1084,22 +1096,54 @@ std::vector<std::string> FilesystemFAT::GetFoldersFromPath(std::string path)
     return folders;
 }
 
-IndexFAT FilesystemFAT::GetFreeIndexSlot() const
+IndexFAT FilesystemFAT::GetFreeIndexSlot()
 {
-    for (IndexFAT i = 0; i < static_cast<IndexFAT>(m_numberOfClusters); i++)
-    {
-        if (ReadFAT(static_cast<IndexFAT>(i)) == FAT_FREE) {
-            return i;
+    static int currentFreeIndex = 0;
+
+    if (doResetFATFreeSearch) {
+        if (IsThereNoCapInIndexes()) {
+            doResetFATFreeSearch = false;
         }
+
+        for (IndexFAT i = 0; i < static_cast<IndexFAT>(m_numberOfClusters); i++)
+        {
+            if (ReadFAT(static_cast<IndexFAT>(i)) == FAT_FREE) {
+                return i;
+            }
+        }
+    } else {
+        int result = currentFreeIndex;
+        currentFreeIndex += 1;
+        return result;
     }
 
     return FAT_EOF;
+}
+
+bool FilesystemFAT::IsThereNoCapInIndexes() const
+{
+    bool wasFree = false;
+    for (IndexFAT i = 0; i < static_cast<IndexFAT>(m_numberOfClusters); i++)
+    {
+        if (ReadFAT(static_cast<IndexFAT>(i)) == FAT_FREE) {
+            wasFree = true;
+        } else{
+            if (wasFree) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 void FilesystemFAT::WriteFAT(IndexFAT index, IndexFAT data)
 {
     if (m_fileDiskPath.empty()) {
         throw std::runtime_error("NO FILE DISKKK!!!");
+    }
+
+    if (data == FAT_FREE) {
+        doResetFATFreeSearch = true;
     }
 
     size_t size = sizeof(IndexFAT);

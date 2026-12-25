@@ -61,13 +61,14 @@ private:
 	const size_t c_maxDirectoryEntries = CLUSTER_SIZE / sizeof(DirectoryEntry);
 
 	bool DestinationPathIsValid(const std::string path, std::string* outName = nullptr, IndexFAT* outIndex = nullptr);
-	bool CreateDirectoryEntry(std::string path, bool isFolder, size_t fileSize = 0, bool writeBeginCluster = false, IndexFAT* outBeginCluster = nullptr);
+	bool CreateDirectoryEntry(std::string path, bool isFolder, size_t fileSize = 0, bool writeBeginCluster = false, IndexFAT* outBeginCluster = nullptr, size_t* outNumberOfClusters = nullptr);
 	bool RemoveDirectoryEntryAndContents(std::string path, bool isFolder, bool removeContents, DirectoryEntry* outEntry = nullptr);
 	bool WriteDirectoryEntry(const IndexFAT clusterIndex, DirectoryEntry* entry, bool writeFATIndexes = true);
 	IndexFAT FindFolderDestinationCluster(std::vector<std::string> folders, IndexFAT* outParentIndex = nullptr) const;
 	bool GetDirectoryEntryFromCluster(const IndexFAT cluster, const int offsetIndex, DirectoryEntry& outEntry) const;
 	std::vector<std::string> GetFoldersFromPath(std::string path);
-	IndexFAT GetFreeIndexSlot() const;
+	IndexFAT GetFreeIndexSlot();
+	bool IsThereNoCapInIndexes() const;
 
 	void WriteFAT(IndexFAT index, IndexFAT data);
 	IndexFAT ReadFAT(IndexFAT index) const;
@@ -101,5 +102,7 @@ private:
 	unsigned long long m_numberOfClusters{};
 	std::string m_fileDiskPath{};
 	std::string m_currentFolder = FAT_DELIMETER_STR;
+
+	bool doResetFATFreeSearch = true;
 };
 
